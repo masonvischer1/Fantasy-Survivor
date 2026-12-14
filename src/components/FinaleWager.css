@@ -1,0 +1,64 @@
+.finale-wager {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 12px 12px calc(6rem + env(safe-area-inset-bottom));
+}
+
+.finale-wager header { text-align: center; color: white; }
+.finale-wager h1 { text-shadow: 0 2px 8px #000; }
+.finale-logo { display: block; width: min(180px, 46vw); margin: 0 auto; }
+
+.finale-link {
+  display: inline-block;
+  padding: .55rem .9rem;
+  border-radius: .6rem;
+  background: #134e4a;
+  color: white;
+  font-weight: 700;
+}
+
+.finale-panel {
+  margin: 1rem 0;
+  padding: 1rem;
+  border-radius: .8rem;
+  color: #111827;
+  background: rgba(255, 255, 255, .94);
+}
+
+.finale-balances { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+.finale-wager fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.finale-wager legend { margin-bottom: .5rem; font-weight: 700; }
+
+.finale-castaways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: .5rem;
+}
+
+.finale-castaways label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .4rem;
+  padding: .5rem;
+  border: 2px solid #cbd5e1;
+  border-radius: .6rem;
+  text-align: center;
+  cursor: pointer;
+}
+
+.finale-castaways label:has(:checked) { border-color: #0f766e; background: #ccfbf1; }
+.finale-castaways label:focus-within { outline: 2px solid #0f766e; outline-offset: 2px; }
+
+.finale-castaways img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: .4rem;
+}
+
+.finale-amount { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1rem 0; }
+.finale-amount input { width: 6rem; }
+.finale-submit { background: #134e4a; color: white; }
+.finale-submit:disabled { opacity: .55; }

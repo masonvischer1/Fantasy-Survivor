@@ -13,6 +13,7 @@ import Teams from "./components/Teams";
 import CreateTeam from "./components/CreateTeam";
 import Profile from "./components/Profile";
 import TeamProfileView from "./components/TeamProfileView";
+import FinaleWager from "./components/final_wagers";
 import WeeklyPicksPage from "./components/weekly_picks";
 import Rules from "./components/Rules";
 import Seasons from "./components/Seasons";
@@ -34,7 +35,7 @@ function getRouteBackground(pathname) {
   if (pathname.startsWith("/teams/")) return profileBg;
   if (pathname === "/rank-history") return leaderboardBg;
   if (pathname === "/teams") return leaderboardBg;
-  if (pathname === "/weekly-picks") return weeklyPicksBg;
+  if (pathname === "/weekly-picks" || pathname === "/final-wagers") return weeklyPicksBg;
   if (pathname === "/rules") return rulesBg;
   if (pathname === "/seasons" || pathname.startsWith("/seasons/")) return leaderboardBg;
   if (pathname === "/castaways" || pathname.startsWith("/castaways/") || pathname.startsWith("/contestant/")) return castawaysBg;
@@ -148,7 +149,7 @@ function AppLayout({ session, profile, setProfile, needsTeamSetup }) {
 
           <Route
             path="/final-wagers"
-            element={<Navigate to="/weekly-picks" replace />}
+            element={session ? (needsTeamSetup ? <Navigate to="/create-team" /> : <FinaleWager userId={session.user.id} />) : <Navigate to="/login" />}
           />
 
           <Route

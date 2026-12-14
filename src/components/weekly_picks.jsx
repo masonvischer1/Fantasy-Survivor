@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { immunityWeekLabel, isSurvivor51 } from '../utils/finale'
 import { guestPickReleaseMessage, isGuestPickWeekReleased } from '../utils/guestPickVisibility'
 import { supabase } from '../supabaseClient'
 import siteLogo from '../assets/51/Logo.webp'
@@ -86,7 +87,8 @@ export default function WeeklyPicks({ guestData = null }) {
     const winnerIds = resultData.data?.winner_original_contestant_ids || (resultData.data?.winner_original_contestant_id ? [resultData.data.winner_original_contestant_id] : [])
     setAdminWinnerIds(winnerIds.map(String))
     setAdminWinnerTeam(resultData.data?.winner_team || '')
-    setAdminBonus(String(resultData.data?.bonus_points_awarded || ''))
+    const finaleBonus = isSurvivor51(activeSeason) && { 13: 5, 14: 4 }[selectedWeek]
+    setAdminBonus(String(resultData.data?.bonus_points_awarded ?? (finaleBonus || '')))
   }, [selectedWeek, guestData])
 
   useEffect(() => {
@@ -104,10 +106,12 @@ export default function WeeklyPicks({ guestData = null }) {
   const availableTribes = TRIBES.filter(tribe => tribe.name !== 'Dina' || Number(selectedWeek) > 4)
   const currentPick = isNotApplicable ? null : entry?.weekly_picks?.[selectedWeek]
   const winnerIds = (result?.winner_original_contestant_ids || []).map(String)
-  const pickPhase = result?.phase || (selectedWeek < Number(season?.merge_week || 7) ? 'tribal' : 'individual')
+  const weekLabel = immunityWeekLabel(season, selectedWeek)
+  const isFinaleRound = isSurvivor51(season) && [13, 14].includes(selectedWeek)
+  const pickPhase = result?.phase || (!isFinaleRound && selectedWeek < Number(season?.merge_week || 7) ? 'tribal' : 'individual')
   const picksStartWeek = Number(season?.picks_start_week || 1)
   const isBeforePickStart = selectedWeek < picksStartWeek
-  const isPickOpen = !isNotApplicable && !result && !isBeforePickStart
+  const isPickOpen = !isNotApplicable && !result && !isBeforePickStart && !(isFinaleRound && season?.finale_picks_closed)
   const currentPickContestant = contestantMap.get(String(currentPick))
   const currentPickLabel = TRIBES.find(tribe => tribe.name === currentPick)?.name || currentPickContestant?.display_name || currentPickContestant?.name
   // Distribution and cards must share the same per-week visibility rule.
@@ -124,7 +128,7 @@ export default function WeeklyPicks({ guestData = null }) {
 
   async function savePick(pickValue, pickLabel) {
     if (!entry || currentPick || !isPickOpen) return
-    if (!window.confirm(`Lock in ${pickLabel} for Week ${selectedWeek}?`)) return
+    if (!window.confirm(`Lock in ${pickLabel} for ${weekLabel}?`)) return
     setSaving(true)
     const { data, error } = await supabase.rpc('submit_season_weekly_pick', {
       p_season_id: season.id,
@@ -174,17 +178,21 @@ export default function WeeklyPicks({ guestData = null }) {
       <h1 style={{ color: 'white', textAlign: 'center', textShadow: '0 2px 8px #000' }}>Weekly Picks</h1>
       <p style={{ color: 'white', textAlign: 'center', textShadow: '0 2px 8px #000' }}>{guestData ? 'View each team’s weekly immunity pick.' : 'Pick the tribal/individual immunity winner for this week for a chance to earn bonus points!'}</p>
 
+      {!guestData && isSurvivor51(season) && season.status === 'finale' && (
+        <p style={{ textAlign: 'center' }}><Link className="finale-link" to="/final-wagers">Finale Wager</Link></p>
+      )}
+
       <div className="weekly-week-navigation">
         <button onClick={() => setSelectedWeek(w => Math.max(1, w - 1))} disabled={selectedWeek === 1} className="weekly-week-arrow"><img src={leftArrowIcon} alt="Previous week" width="48" /></button>
-        <div style={{ background: 'rgba(255,255,255,.9)', borderRadius: 10, padding: 12, textAlign: 'center', fontWeight: 800 }}>Week {selectedWeek}</div>
+        <div style={{ background: 'rgba(255,255,255,.9)', borderRadius: 10, padding: 12, textAlign: 'center', fontWeight: 800 }}>{weekLabel}</div>
         <button onClick={() => setSelectedWeek(w => Math.min(season?.episode_count || 15, w + 1))} disabled={selectedWeek === (season?.episode_count || 15)} className="weekly-week-arrow"><img src={rightArrowIcon} alt="Next week" width="48" /></button>
       </div>
 
       {!guestData && <section style={{ maxWidth: 980, margin: '0 auto', background: 'rgba(255,255,255,.9)', padding: currentPick ? '8px 12px' : 14, borderRadius: 12 }}>
-        {isNotApplicable ? <p style={{ textAlign: 'center' }}><strong>Week {selectedWeek}: N/A — tribe swap</strong><br />No weekly picks or bonus points for this week.</p> : currentPick ? (
+        {isNotApplicable ? <p style={{ textAlign: 'center' }}><strong>{weekLabel}: N/A — tribe swap</strong><br />No weekly picks or bonus points for this week.</p> : currentPick ? (
           <div>
             <div className="weekly-locked-pick">
-              <span>Week {selectedWeek} pick locked:</span>
+              <span>{weekLabel} pick locked:</span>
               <strong>{currentPickLabel || 'Unknown pick'}</strong>
             </div>
           </div>
@@ -224,11 +232,11 @@ export default function WeeklyPicks({ guestData = null }) {
               ))}
             </div>
           </>
-        ) : <div style={{ textAlign: 'center' }}><strong>{isBeforePickStart ? `Weekly Picks will begin in Week ${picksStartWeek}.` : `Week ${selectedWeek} is locked.`}</strong>{!isBeforePickStart && <p>A result has already been recorded for this week.</p>}</div>}
+        ) : <div style={{ textAlign: 'center' }}><strong>{isBeforePickStart ? `Weekly Picks will begin in Week ${picksStartWeek}.` : `${weekLabel} is locked.`}</strong>{result && <p>A result has already been recorded for this pick.</p>}</div>}
       </section>}
 
-      {guestData && isNotApplicable && <p className="guest-card" style={{ maxWidth: 980, margin: '1rem auto' }}>Week {selectedWeek}: N/A — tribe swap. No weekly picks or bonus points.</p>}
-      {guestData && !isNotApplicable && !canViewLeaguePicks && <p className="guest-card" style={{ maxWidth: 980, margin: '1rem auto' }} role="status">{guestPickReleaseMessage(guestData.season, selectedWeek)}</p>}
+      {guestData && isNotApplicable && <p className="guest-card" style={{ maxWidth: 980, margin: '1rem auto' }}>{weekLabel}: N/A — tribe swap. No weekly picks or bonus points.</p>}
+      {guestData && !isNotApplicable && !canViewLeaguePicks && <p className="guest-card" style={{ maxWidth: 980, margin: '1rem auto' }} role="status">{guestPickReleaseMessage(guestData.season, selectedWeek, weekLabel)}</p>}
 
       {canViewLeaguePicks && (
         <section style={{ maxWidth: 980, margin: '1rem auto 0' }}>
@@ -276,7 +284,7 @@ export default function WeeklyPicks({ guestData = null }) {
 
       {isAdmin && (
         <section className="admin-panel" style={{ maxWidth: 980, margin: '1rem auto 5rem' }}>
-          <h2>Admin: Week {selectedWeek} result</h2>
+          <h2>Admin: {weekLabel} result</h2>
           {!isNotApplicable && <>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {pickPhase === 'tribal' ? availableTribes.map(tribe => <button key={tribe.name} onClick={() => setAdminWinnerTeam(tribe.name)} style={{ background: adminWinnerTeam === tribe.name ? '#166534' : '#e5e7eb', color: adminWinnerTeam === tribe.name ? 'white' : '#111' }}>{tribe.name}</button>) : activeContestants.map(c => <button key={c.id} onClick={() => setAdminWinnerIds(ids => ids.includes(String(c.id)) ? ids.filter(id => id !== String(c.id)) : [...ids, String(c.id)])} style={{ background: adminWinnerIds.includes(String(c.id)) ? '#166534' : '#e5e7eb', color: adminWinnerIds.includes(String(c.id)) ? 'white' : '#111' }}>{c.display_name || c.name}</button>)}

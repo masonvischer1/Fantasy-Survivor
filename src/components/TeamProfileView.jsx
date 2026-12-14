@@ -5,6 +5,7 @@ import DetailNavigation from './DetailNavigation'
 import savuBuff from '../assets/51/Savu.png'
 import tokaBuff from '../assets/51/Toka.png'
 import { compareTeams, withRemainingCastaways } from '../utils/detailNavigation'
+import { immunityWeekLabel, isSurvivor51 } from '../utils/finale'
 import { supabase } from '../supabaseClient'
 import { guestPickReleaseMessage, isGuestPickWeekReleased } from '../utils/guestPickVisibility'
 
@@ -15,6 +16,7 @@ export default function TeamProfileView({ guestData = null }) {
   const [entry, setEntry] = useState(null)
   const [contestants, setContestants] = useState([])
   const [results, setResults] = useState([])
+  const [teamSeason, setTeamSeason] = useState(null)
   const [loading, setLoading] = useState(true)
   const [viewerPicks, setViewerPicks] = useState({})
   const [viewerCanSee, setViewerCanSee] = useState(false)
@@ -46,13 +48,14 @@ export default function TeamProfileView({ guestData = null }) {
       const [{ data: cast }, { data: weekly }, { data: season }, { data: viewer }, { data: teamList }] = await Promise.all([
         supabase.from('season_contestants').select('*').eq('season_id', team.season_id),
         supabase.from('season_weekly_results').select('*').eq('season_id', team.season_id).order('week'),
-        supabase.from('seasons').select('initial_draft_size').eq('id', team.season_id).single(),
+        supabase.from('seasons').select('slug, initial_draft_size').eq('id', team.season_id).single(),
         supabase.from('season_entries').select('drafted_team, weekly_picks').eq('season_id', team.season_id).eq('profile_id', authData?.user?.id).single(),
         supabase.from('season_entries').select('id, team_name, player_name, avatar_url, total_score, drafted_team').eq('season_id', team.season_id).not('team_name', 'is', null)
       ])
       if (!active) return
       setTeams(withRemainingCastaways(teamList || [], cast || []).sort(compareTeams))
       setEntry(team)
+      setTeamSeason(season)
       setContestants(cast || [])
       setResults(weekly || [])
       setViewerPicks(viewer?.weekly_picks || {})
@@ -67,6 +70,10 @@ export default function TeamProfileView({ guestData = null }) {
   const roster = useMemo(() => (entry?.drafted_team || []).map(pick => contestantMap.get(String(pick?.id ?? pick))).filter(Boolean), [contestantMap, entry])
   const resultMap = useMemo(() => new Map(results.map(result => [String(result.week), result])), [results])
 
+  const season = guestData?.season || teamSeason
+  const wagerAdjustment = isSurvivor51(season) && entry
+    ? entry.total_score - entry.team_points - entry.bonus_points - (entry.manual_points || 0)
+    : 0
   const visibleWeeklyPicks = Object.entries(entry?.weekly_picks || {}).filter(([week]) => guestData ? isGuestPickWeekReleased(guestData.season, week) : (viewerPicks[week] != null && viewerPicks[week] !== ''))
 
   if (loading) return <div style={{ padding: '1rem' }}>Loading team…</div>
@@ -92,6 +99,7 @@ export default function TeamProfileView({ guestData = null }) {
           <div><dt>Tribe</dt><dd>{entry.team_points || 0}</dd></div>
           <div><dt>Bonus</dt><dd>{entry.bonus_points || 0}</dd></div>
           {!!Number(entry.manual_points) && <div><dt>Adjustment</dt><dd>{entry.manual_points}</dd></div>}
+          {!!wagerAdjustment && <div><dt>Finale Wager</dt><dd>{wagerAdjustment > 0 ? `+${wagerAdjustment}` : wagerAdjustment}</dd></div>}
           <div><dt>Total</dt><dd>{entry.total_score || 0}</dd></div>
         </dl>
 
@@ -102,7 +110,7 @@ export default function TeamProfileView({ guestData = null }) {
         </div>
 
         <h2>Weekly Picks</h2>
-        {guestData && !isGuestPickWeekReleased(guestData.season, guestData.season.current_week) && <p role="status">{guestPickReleaseMessage(guestData.season)}</p>}
+        {guestData && !isGuestPickWeekReleased(guestData.season, guestData.season.current_week) && <p role="status">{guestPickReleaseMessage(season, season.current_week, immunityWeekLabel(season, season.current_week))}</p>}
         {visibleWeeklyPicks.length === 0 && <p>{guestData ? 'No released picks to display yet.' : 'Team picks appear after you submit your own pick for that week.'}</p>}
         <div className="team-detail-weekly-picks">
           {visibleWeeklyPicks.sort((a, b) => Number(a[0]) - Number(b[0])).map(([week, value]) => {
@@ -110,7 +118,7 @@ export default function TeamProfileView({ guestData = null }) {
             const castaway = contestantMap.get(String(value))
             const pickImage = value === 'Savu' ? savuBuff : value === 'Toka' ? tokaBuff : castaway?.picture_url || '/fallback.png'
             const won = result?.phase === 'tribal' ? String(result.winner_team) === String(value) : (result?.winner_original_contestant_ids || []).map(String).includes(String(value))
-            return <div key={week} style={{ padding: 10, borderRadius: 8, background: '#f8fafc', opacity: result && !won ? .62 : 1 }}><strong>Week {week}</strong><img className="team-detail-pick-photo" src={pickImage} alt={castaway?.display_name || castaway?.name || String(value)} title={castaway?.display_name || castaway?.name || String(value)} style={{ filter: result && !won ? 'grayscale(1)' : 'none' }} />{won && <span style={{ color: '#166534', fontWeight: 700 }}>+{result.bonus_points_awarded} points</span>}</div>
+            return <div key={week} style={{ padding: 10, borderRadius: 8, background: '#f8fafc', opacity: result && !won ? .62 : 1 }}><strong>{immunityWeekLabel(season, week)}</strong><img className="team-detail-pick-photo" src={pickImage} alt={castaway?.display_name || castaway?.name || String(value)} title={castaway?.display_name || castaway?.name || String(value)} style={{ filter: result && !won ? 'grayscale(1)' : 'none' }} />{won && <span style={{ color: '#166534', fontWeight: 700 }}>+{result.bonus_points_awarded} points</span>}</div>
           })}
         </div>
       </article>
