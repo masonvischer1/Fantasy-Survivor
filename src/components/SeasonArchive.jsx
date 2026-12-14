@@ -1,3 +1,4 @@
+import { SEASON_ENTRY_COLUMNS } from '../utils/seasonEntries'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
@@ -36,18 +37,20 @@ export default function SeasonArchive() {
         return
       }
 
-      const [entriesResult, contestantsResult, resultsResult] = await Promise.all([
-        supabase.from('season_entries').select('*').eq('season_id', seasonData.id).order('final_rank', { ascending: true }),
+      const [entriesResult, contestantsResult, resultsResult, wagersResult] = await Promise.all([
+        supabase.from('season_entries').select(SEASON_ENTRY_COLUMNS).eq('season_id', seasonData.id).order('final_rank', { ascending: true }),
         supabase.from('season_contestants').select('*').eq('season_id', seasonData.id),
-        supabase.from('season_weekly_results').select('*').eq('season_id', seasonData.id).order('week', { ascending: true })
+        supabase.from('season_weekly_results').select('*').eq('season_id', seasonData.id).order('week', { ascending: true }),
+        supabase.rpc('get_season_finale_wagers', { p_season_id: seasonData.id })
       ])
 
       if (!active) return
-      const firstError = entriesResult.error || contestantsResult.error || resultsResult.error
+      const firstError = entriesResult.error || contestantsResult.error || resultsResult.error || wagersResult.error
       if (firstError) setError(firstError.message)
       else {
         setSeason(seasonData)
-        setEntries(entriesResult.data || [])
+        const wagersByEntryId = new Map(wagersResult.data.map(wager => [wager.entry_id, wager]))
+        setEntries(entriesResult.data.map(entry => ({ ...entry, ...wagersByEntryId.get(entry.id) })))
         setContestants(contestantsResult.data || [])
         setWeeklyResults(resultsResult.data || [])
       }
@@ -83,7 +86,9 @@ export default function SeasonArchive() {
         <div style={{ display: 'grid', gap: '0.75rem' }}>
           {entries.map(entry => {
             const roster = Array.isArray(entry.drafted_team) ? entry.drafted_team : []
-            const finalPick = contestantsByOriginalId.get(String(entry.final_winner_original_contestant_id || ''))
+            const finalPick = season.slug === 'survivor-51'
+              ? contestants.find(contestant => contestant.id === entry.final_winner_original_contestant_id)
+              : contestantsByOriginalId.get(String(entry.final_winner_original_contestant_id || ''))
             const isExpanded = expandedEntry === entry.id
             return (
               <article key={entry.id} style={{ background: 'rgba(255,255,255,0.9)', border: entry.final_rank === 1 ? '2px solid #d4af37' : '1px solid rgba(203,213,225,0.95)', borderRadius: '14px', overflow: 'hidden', backdropFilter: 'blur(4px)', boxShadow: '0 8px 20px rgba(15,23,42,0.14)' }}>

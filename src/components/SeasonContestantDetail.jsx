@@ -1,3 +1,4 @@
+import { SEASON_ENTRY_COLUMNS } from '../utils/seasonEntries'
 import { isMergeOpen } from '../utils/mergeWindow'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -39,7 +40,7 @@ export default function SeasonContestantDetail({ guestData = null }) {
         setContestant(castaway)
         setSeason(castaway.seasons)
         const [{ data: seasonEntry, error: entryError }, { data: cast, error: castError }, { data: account }] = await Promise.all([
-          supabase.from('season_entries').select('*').eq('season_id', castaway.season_id).eq('profile_id', authData?.user?.id).single(),
+          supabase.from('season_entries').select(SEASON_ENTRY_COLUMNS).eq('season_id', castaway.season_id).eq('profile_id', authData?.user?.id).single(),
           supabase.from('season_contestants').select('id, name, display_name, picture_url, is_eliminated, elimination_day').eq('season_id', castaway.season_id),
           supabase.from('profiles').select('is_admin').eq('id', authData?.user?.id).single()
         ])

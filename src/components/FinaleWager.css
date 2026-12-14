@@ -1,3 +1,14 @@
+.finale-wager,
+.weekly-finale-action {
+  --finale-ink: #392b10;
+  --finale-muted: #655327;
+  --finale-surface: #fff8df;
+  --finale-yellow: #f6e29a;
+  --finale-hover: #f2d780;
+  --finale-edge: #9c7628;
+  --finale-track: #e2e8f0;
+}
+
 .finale-wager {
   max-width: 980px;
   margin: 0 auto;
@@ -9,20 +20,31 @@
 .finale-logo { display: block; width: min(180px, 46vw); margin: 0 auto; }
 
 .finale-link {
-  display: inline-block;
-  padding: .55rem .9rem;
-  border-radius: .6rem;
-  background: #134e4a;
-  color: white;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: .5rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: white;
+  box-shadow: 0 3px 10px #0f172a26;
+  color: var(--finale-ink);
+  font-family: 'Survivant', system-ui, sans-serif;
 }
+
+.finale-link:hover { background: #f8fafc; color: var(--finale-ink); }
+.finale-link:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+.finale-link span { color: var(--finale-ink); font: 700 1.15rem/1 system-ui, sans-serif; }
 
 .finale-panel {
   margin: 1rem 0;
   padding: 1rem;
   border-radius: .8rem;
-  color: #111827;
-  background: rgba(255, 255, 255, .94);
+  color: var(--finale-ink);
+  background: rgba(255, 255, 255, .96);
 }
 
 .finale-balances { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
@@ -41,14 +63,15 @@
   align-items: center;
   gap: .4rem;
   padding: .5rem;
-  border: 2px solid #cbd5e1;
+  border: 2px solid var(--finale-track);
   border-radius: .6rem;
   text-align: center;
   cursor: pointer;
 }
 
-.finale-castaways label:has(:checked) { border-color: #0f766e; background: #ccfbf1; }
-.finale-castaways label:focus-within { outline: 2px solid #0f766e; outline-offset: 2px; }
+.finale-castaways input { accent-color: var(--finale-edge); }
+.finale-castaways label:has(:checked) { border-color: var(--finale-edge); background: #fffdf4; }
+.finale-castaways label:focus-within { outline: 2px solid var(--finale-edge); outline-offset: 2px; }
 
 .finale-castaways img {
   width: 100%;
@@ -59,6 +82,215 @@
 }
 
 .finale-amount { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1rem 0; }
-.finale-amount input { width: 6rem; }
-.finale-submit { background: #134e4a; color: white; }
+.finale-wager-amount {
+  margin: 1rem 0;
+  padding: clamp(.75rem, 3vw, 1.15rem);
+  border: 1px solid #cbd5e1;
+  border-radius: .75rem;
+  color: #213547;
+  background: #f8fafc;
+}
+
+.finale-wager-amount-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  font-family: 'Survivant', system-ui, sans-serif;
+  font-size: clamp(.95rem, 3.5vw, 1.25rem);
+}
+
+.finale-wager-amount-label output {
+  flex-shrink: 0;
+  min-width: 5ch;
+  color: var(--finale-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.finale-wager-amount-label output strong {
+  color: #805b15;
+  font-size: 1.65em;
+  font-weight: 400;
+}
+
+.finale-wager-slider {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .35rem;
+}
+
+.finale-wager-slider input {
+  --wager-track: linear-gradient(to right, var(--finale-edge) var(--wager-fill), var(--finale-track) var(--wager-fill));
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.finale-wager-slider input::-webkit-slider-runnable-track {
+  height: 12px;
+  border: 1px solid var(--finale-edge);
+  border-radius: 999px;
+  background: var(--wager-track);
+}
+
+.finale-wager-slider input::-moz-range-track {
+  height: 10px;
+  border: 1px solid var(--finale-edge);
+  border-radius: 999px;
+  background: var(--wager-track);
+}
+
+.finale-wager-slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -9px;
+  border: 2px solid var(--finale-edge);
+  border-radius: 50%;
+  background: var(--finale-yellow);
+  box-shadow: 0 2px 5px #0f172a40;
+}
+
+.finale-wager-slider input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--finale-edge);
+  border-radius: 50%;
+  background: var(--finale-yellow);
+  box-shadow: 0 2px 5px #0f172a40;
+}
+
+.finale-wager-slider button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: .55rem;
+  background: white;
+  color: var(--finale-ink);
+  font-size: 1.35rem;
+}
+
+.finale-wager-slider button:hover:not(:disabled) { background: var(--finale-surface); }
+.finale-wager-slider button:disabled { opacity: .45; cursor: default; }
+.finale-wager-slider :focus-visible { outline: 2px solid var(--finale-edge); outline-offset: 2px; }
+.finale-submit { border-color: var(--finale-edge); background: var(--finale-yellow); color: var(--finale-ink); font-family: 'Survivant', system-ui, sans-serif; }
+.finale-submit:hover:not(:disabled) { border-color: var(--finale-edge); background: var(--finale-hover); }
 .finale-submit:disabled { opacity: .55; }
+
+.weekly-finale-action {
+  max-width: 360px;
+  margin: 1rem auto;
+}
+
+.weekly-finale-link {
+  width: 100%;
+  min-height: 56px;
+  gap: .8rem;
+  border-color: var(--finale-edge);
+  border-radius: .75rem;
+  background: var(--finale-yellow);
+  color: var(--finale-ink);
+  font-size: clamp(1.15rem, 4vw, 1.4rem);
+}
+
+.weekly-finale-link span { color: inherit; }
+.weekly-finale-link:hover { background: var(--finale-hover); color: var(--finale-ink); }
+
+.finale-league-wagers { margin: 1.25rem 0; }
+.finale-league-wagers h2 { color: white; text-shadow: 0 2px 8px #000; }
+
+.finale-pick-chart {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(.25rem, 1.5vw, 1rem);
+  margin-bottom: .85rem;
+  padding: clamp(.7rem, 3vw, 1.5rem) clamp(.4rem, 2vw, 1.25rem);
+  border-radius: 1rem;
+  background: rgba(248, 250, 252, .95);
+}
+
+.finale-chart-pick {
+  display: grid;
+  justify-items: center;
+  gap: clamp(.35rem, 1.2vw, .75rem);
+  min-width: 0;
+  text-align: center;
+}
+
+.finale-chart-pick img {
+  display: block;
+  box-sizing: border-box;
+  width: min(86%, 112px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: center top;
+  border: clamp(2px, .4vw, 4px) solid var(--castaway-color);
+  border-radius: 50%;
+}
+
+.finale-chart-pick span {
+  color: #475569;
+  font-size: clamp(.65rem, 2.1vw, 1.15rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.finale-chart-pick strong {
+  color: var(--castaway-color);
+  font-size: clamp(1.15rem, 4vw, 2.35rem);
+  line-height: 1;
+}
+
+.finale-chart-pick small { font-size: .62em; }
+
+.finale-league-list { display: grid; gap: .6rem; }
+
+.finale-league-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  min-height: 64px;
+  gap: .55rem;
+  padding: .7rem clamp(.55rem, 2.5vw, 1rem);
+  border-radius: .85rem;
+  background: rgba(255, 255, 255, .96);
+  color: #213547;
+  overflow-wrap: anywhere;
+  font-size: clamp(.72rem, 2vw, .95rem);
+}
+
+.finale-league-card:hover { background: #fffdf4; color: #213547; }
+.finale-league-card:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+
+.finale-league-pick {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+}
+
+.finale-league-photo {
+  flex: 0 0 auto;
+  width: clamp(28px, 8vw, 52px);
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: .35rem;
+}
+
+.finale-league-card-details { display: flex; flex-direction: column; text-align: right; }
+.finale-league-points strong { color: var(--finale-ink); font-size: clamp(1.4rem, 4vw, 2rem); line-height: 1; }
+.finale-league-points span { color: #475569; font-size: .75em; white-space: nowrap; }
+.finale-league-points-label { display: block; }
+.finale-league-pending { grid-column: 2 / -1; justify-self: end; color: #475569; }
+.finale-wager-won { color: #166534; }
+.finale-wager-lost { color: #991b1b; }

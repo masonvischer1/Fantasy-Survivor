@@ -1,3 +1,4 @@
+import { SEASON_ENTRY_COLUMNS } from '../utils/seasonEntries'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
@@ -20,7 +21,7 @@ export default function Profile({ session, setProfile }) {
       const { data: season, error: seasonError } = await supabase.from('seasons').select('id').in('status', ['draft', 'active', 'finale']).single()
       if (seasonError || !active) return
       const [{ data: seasonEntry, error: entryError }, { data: cast, error: castError }] = await Promise.all([
-        supabase.from('season_entries').select('*').eq('season_id', season.id).eq('profile_id', userId).single(),
+        supabase.from('season_entries').select(SEASON_ENTRY_COLUMNS).eq('season_id', season.id).eq('profile_id', userId).single(),
         supabase.from('season_contestants').select('*').eq('season_id', season.id)
       ])
       if (entryError || castError) console.error(entryError || castError)

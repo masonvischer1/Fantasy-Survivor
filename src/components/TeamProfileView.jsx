@@ -1,3 +1,4 @@
+import { SEASON_ENTRY_COLUMNS } from '../utils/seasonEntries'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { castawayContribution } from '../utils/leaderboardStats'
@@ -36,7 +37,7 @@ export default function TeamProfileView({ guestData = null }) {
         return
       }
       const [{ data: team, error }, { data: authData }] = await Promise.all([
-        supabase.from('season_entries').select('*').eq('id', id).single(),
+        supabase.from('season_entries').select(SEASON_ENTRY_COLUMNS).eq('id', id).single(),
         supabase.auth.getUser()
       ])
       if (!active) return

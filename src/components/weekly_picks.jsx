@@ -1,3 +1,4 @@
+import { SEASON_ENTRY_COLUMNS } from '../utils/seasonEntries'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { immunityWeekLabel, isSurvivor51 } from '../utils/finale'
@@ -67,7 +68,7 @@ export default function WeeklyPicks({ guestData = null }) {
     }
 
     const [entryResult, contestantsResult, resultData, leagueResult, tribalResultsData] = await Promise.all([
-      supabase.from('season_entries').select('*').eq('season_id', activeSeason.id).eq('profile_id', user.id).single(),
+      supabase.from('season_entries').select(SEASON_ENTRY_COLUMNS).eq('season_id', activeSeason.id).eq('profile_id', user.id).single(),
       supabase.from('season_contestants').select('*').eq('season_id', activeSeason.id).order('name'),
       supabase.from('season_weekly_results').select('*').eq('season_id', activeSeason.id).eq('week', selectedWeek).maybeSingle(),
       supabase.from('season_entries').select('id, team_name, player_name, avatar_url, weekly_picks').eq('season_id', activeSeason.id).not('team_name', 'is', null).order('team_name'),
@@ -179,7 +180,11 @@ export default function WeeklyPicks({ guestData = null }) {
       <p style={{ color: 'white', textAlign: 'center', textShadow: '0 2px 8px #000' }}>{guestData ? 'View each team’s weekly immunity pick.' : 'Pick the tribal/individual immunity winner for this week for a chance to earn bonus points!'}</p>
 
       {!guestData && isSurvivor51(season) && season.status === 'finale' && (
-        <p style={{ textAlign: 'center' }}><Link className="finale-link" to="/final-wagers">Finale Wager</Link></p>
+        <div className="weekly-finale-action">
+          <Link className="finale-link weekly-finale-link" to="/final-wagers">
+            Finale Wager <span aria-hidden="true">→</span>
+          </Link>
+        </div>
       )}
 
       <div className="weekly-week-navigation">

@@ -1,3 +1,4 @@
+import { SEASON_ENTRY_COLUMNS } from './utils/seasonEntries'
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
@@ -214,7 +215,7 @@ function App() {
     } else {
       let { data: seasonEntry, error: entryError } = await supabase
         .from("season_entries")
-        .select("*")
+        .select(SEASON_ENTRY_COLUMNS)
         .eq("season_id", activeSeason.id)
         .eq("profile_id", userId)
         .maybeSingle();
@@ -228,7 +229,7 @@ function App() {
             player_name: account.player_name,
             avatar_url: account.avatar_url,
           })
-          .select("*")
+          .select(SEASON_ENTRY_COLUMNS)
           .single();
         seasonEntry = created.data;
         entryError = created.error;

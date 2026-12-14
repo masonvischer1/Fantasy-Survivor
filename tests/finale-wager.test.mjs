@@ -35,10 +35,12 @@ test('finale slots and wagers lock independently and settle through score recalc
       create table season_entries(id bigint, season_id bigint, profile_id integer,
         player_name text, team_name text, avatar_url text, drafted_team jsonb,
         weekly_picks jsonb, team_points integer, bonus_points integer, manual_points integer, total_score integer,
-        final_winner_original_contestant_id bigint, final_wager_points integer default 0);
+        final_winner_original_contestant_id bigint, final_wager_points integer default 0,
+        final_rank integer, created_at timestamptz, archived_at timestamptz);
+      grant select on season_entries to authenticated;
       insert into season_entries(id, season_id, profile_id, team_name, drafted_team, weekly_picks,
         team_points, bonus_points, manual_points, total_score) values
-        (1,51,1,'First','[1]','{"2":"Savu"}',10,3,2,15),
+        (1,51,1,'Zulu','[1]','{"2":"Savu"}',10,3,2,15),
         (2,51,2,'Second','[1]','{"2":"Savu"}',10,3,2,15),
         (4,51,4,'Third','[1]','{}',10,0,2,12);
       create table season_weekly_results(season_id bigint, week integer, phase text, winner_team text,
@@ -69,8 +71,29 @@ test('finale slots and wagers lock independently and settle through score recalc
     await assert.rejects(db.exec('select submit_season_finale_wager(51,2,1)'), /already locked/)
     await assert.rejects(db.exec('select admin_set_season_finale(51,1)'), /Only admins/)
 
+    await db.exec(await readFile(new URL('../supabase/migrations/20261214_023_protect_finale_wagers.sql', import.meta.url), 'utf8'))
+    assert.deepEqual((await db.query('select finale_finalist_ids from seasons where id = 51')).rows,
+      [{ finale_finalist_ids: [1, 2, 3, 4, 5] }])
+    await db.exec('set role authenticated')
+    const wagers = async season => (await db.query('select * from get_season_finale_wagers($1)', [season])).rows
+    await assert.rejects(db.exec('select final_wager_points from season_entries'), /permission denied/)
+    assert.equal((await db.query('select count(bonus_points) from season_entries')).rows[0].count, 3)
+    assert.deepEqual((await wagers(51)).map(row => row.entry_id), [1, 2, 4])
+    await as(2)
+    assert.deepEqual(await wagers(51), [])
+    await as(3)
+    assert.deepEqual(await wagers(51), [])
+    await db.exec('set role anon')
+    await assert.rejects(wagers(51), /permission denied/)
+    await db.exec('set role authenticated')
     await as(2)
     await db.exec('select submit_season_finale_wager(51,2,2)')
+    assert.deepEqual((await wagers(51)).map(row => row.entry_id), [1, 2, 4])
+    await db.exec('reset role')
+    assert.deepEqual((await db.query(`select id, finale_wager_submitted_at is not null as recorded, finale_wager_bonus_balance as balance
+      from season_entries order by id`)).rows, [
+      { id: 1, recorded: false, balance: null }, { id: 2, recorded: true, balance: 3 }, { id: 4, recorded: false, balance: null }
+    ])
     await as(3)
     await db.exec('select admin_set_season_finale(51,null)')
     await as(4)

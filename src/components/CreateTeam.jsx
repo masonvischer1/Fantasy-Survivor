@@ -1,3 +1,4 @@
+import { SEASON_ENTRY_COLUMNS } from '../utils/seasonEntries'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
@@ -80,7 +81,7 @@ export default function CreateTeam({ onTeamCreated }) {
         team_name: teamName.trim(),
         avatar_url: resolvedAvatarUrl
       }, { onConflict: 'season_id,profile_id' })
-      .select('*')
+      .select(SEASON_ENTRY_COLUMNS)
       .single()
 
     if (error) {

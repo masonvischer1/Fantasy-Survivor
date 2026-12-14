@@ -1,3 +1,4 @@
+import { SEASON_ENTRY_COLUMNS } from '../utils/seasonEntries'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
@@ -50,7 +51,7 @@ export default function Teams({ guestData = null }) {
     }
 
     const [{ data: entryData, error: entryError }, { data: contestantData, error: contestantError }, { data: authData }] = await Promise.all([
-      supabase.from('season_entries').select('*').eq('season_id', activeSeason.id).not('team_name', 'is', null),
+      supabase.from('season_entries').select(SEASON_ENTRY_COLUMNS).eq('season_id', activeSeason.id).not('team_name', 'is', null),
       supabase.from('season_contestants').select('*').eq('season_id', activeSeason.id),
       supabase.auth.getUser()
     ])

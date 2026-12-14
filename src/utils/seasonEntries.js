@@ -1,0 +1,1 @@
+export const SEASON_ENTRY_COLUMNS = 'id, season_id, profile_id, player_name, team_name, avatar_url, drafted_team, weekly_picks, team_points, bonus_points, manual_points, total_score, final_rank, created_at, archived_at'
