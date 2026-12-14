@@ -6,7 +6,12 @@
 .history-scroll { height:calc(100dvh - 210px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height:160px; overflow:auto; max-width:100%; overscroll-behavior-x:contain; }
 .history-scroll svg { display:block; max-width:none; }
 .history-scroll svg text { text-shadow:0 1px 3px #000; }
-.history-endpoint a:focus { outline:2px solid white; }
+.history-trace.is-dimmed { opacity:.14; pointer-events:none; }
+.history-team-toggle { cursor:pointer; }
+.history-team-hitbox { fill:transparent; }
+.history-team-toggle:hover .history-team-hitbox,
+.history-team-toggle[aria-pressed="true"] .history-team-hitbox { fill:#ffffff24; }
+.history-team-toggle:focus-visible .history-team-hitbox { stroke:white; stroke-width:1.5; }
 .history-notice { background:#ffffff25; padding:12px; border-radius:8px; }
 .rank-history-entry { text-align:center; margin-top:22px; }
 .rank-history-entry a { display:inline-block; padding:12px 28px; border-radius:10px; color:#17232a; background:#f3e4bd; font-family:'Survivant',sans-serif; box-shadow:0 4px 14px #0003; }
