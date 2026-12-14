@@ -31,14 +31,16 @@ export default function SeasonContestantDetail({ guestData = null }) {
         return
       }
       const [{ data: castaway, error }, { data: authData }] = await Promise.all([
-        supabase.from('season_contestants').select('*, seasons(*)').eq('id', id).single(),
+        supabase.from('season_contestants')
+          .select('*, season:seasons!season_contestants_season_id_fkey(initial_draft_size, merge_draft_size)')
+          .eq('id', id).single(),
         supabase.auth.getUser()
       ])
       if (!active) return
       if (error) console.error(error)
       else {
         setContestant(castaway)
-        setSeason(castaway.seasons)
+        setSeason(castaway.season)
         const [{ data: seasonEntry, error: entryError }, { data: cast, error: castError }, { data: account }] = await Promise.all([
           supabase.from('season_entries').select(SEASON_ENTRY_COLUMNS).eq('season_id', castaway.season_id).eq('profile_id', authData?.user?.id).single(),
           supabase.from('season_contestants').select('id, name, display_name, picture_url, is_eliminated, elimination_day').eq('season_id', castaway.season_id),
