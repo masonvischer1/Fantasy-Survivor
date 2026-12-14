@@ -42,7 +42,7 @@ test('finale slots and wagers lock independently and settle through score recalc
         team_points, bonus_points, manual_points, total_score) values
         (1,51,1,'Zulu','[1]','{"2":"Savu"}',10,3,2,15),
         (2,51,2,'Second','[1]','{"2":"Savu"}',10,3,2,15),
-        (4,51,4,'Third','[1]','{}',10,0,2,12);
+        (4,51,4,'Third','[3]','{}',10,0,2,12);
       create table season_weekly_results(season_id bigint, week integer, phase text, winner_team text,
         winner_original_contestant_id bigint, winner_original_contestant_ids jsonb,
         players_remaining integer, bonus_points_awarded integer, source_updated_at timestamptz,
@@ -113,6 +113,22 @@ test('finale slots and wagers lock independently and settle through score recalc
       { bonus_points: 12, total_score: 27 }, { bonus_points: 3, total_score: 13 }, { bonus_points: 0, total_score: 12 }
     ])
     await db.exec('select admin_set_season_finale(51,2)')
+    assert.deepEqual(await scores(), [
+      { bonus_points: 12, total_score: 21 }, { bonus_points: 3, total_score: 17 }, { bonus_points: 0, total_score: 12 }
+    ])
+    await db.exec(await readFile(new URL('../supabase/migrations/20261214_024_admin_jury_votes.sql', import.meta.url), 'utf8'))
+    await assert.rejects(db.exec('select admin_set_season_jury_votes(51,1,4)'), /record the final 5/i)
+    await db.exec('update season_contestants set is_eliminated = true where id in (4,5)')
+    await as(2)
+    await assert.rejects(db.exec('select admin_set_season_jury_votes(51,1,4)'), /Only admins/)
+    await as(3)
+    await assert.rejects(db.exec('select admin_set_season_jury_votes(51,4,4)'), /Final 3 castaway/)
+    await assert.rejects(db.exec('select admin_set_season_jury_votes(51,1,-1)'), /nonnegative/)
+    await db.exec('select admin_set_season_jury_votes(51,1,4)')
+    assert.deepEqual(await scores(), [
+      { bonus_points: 12, total_score: 25 }, { bonus_points: 3, total_score: 21 }, { bonus_points: 0, total_score: 12 }
+    ])
+    await db.exec('select admin_set_season_jury_votes(51,1,0)')
     assert.deepEqual(await scores(), [
       { bonus_points: 12, total_score: 21 }, { bonus_points: 3, total_score: 17 }, { bonus_points: 0, total_score: 12 }
     ])

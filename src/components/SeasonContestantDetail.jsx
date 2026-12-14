@@ -17,6 +17,7 @@ export default function SeasonContestantDetail({ guestData = null }) {
   const [loading, setLoading] = useState(true)
   const [isAdmin, setIsAdmin] = useState(false)
   const [eliminating, setEliminating] = useState(false)
+  const [savingVotes, setSavingVotes] = useState(false)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -32,7 +33,7 @@ export default function SeasonContestantDetail({ guestData = null }) {
       }
       const [{ data: castaway, error }, { data: authData }] = await Promise.all([
         supabase.from('season_contestants')
-          .select('*, season:seasons!season_contestants_season_id_fkey(initial_draft_size, merge_draft_size)')
+          .select('*, season:seasons!season_contestants_season_id_fkey(slug, status, initial_draft_size, merge_draft_size)')
           .eq('id', id).single(),
         supabase.auth.getUser()
       ])
@@ -66,8 +67,13 @@ export default function SeasonContestantDetail({ guestData = null }) {
   const isDrafted = rosterIds.includes(String(contestant.id))
   const draftLimit = isMergeOpen() ? Number(season?.merge_draft_size || 6) : Number(season?.initial_draft_size || 5)
 
+  const isBusy = saving || eliminating || savingVotes
+  const canManageVotes = isAdmin && season?.slug === 'survivor-51' && season?.status === 'finale'
+  const isFinalThree = castaways.filter(castaway => !castaway.is_eliminated).length === 3
+  const canEditVotes = canManageVotes && isFinalThree && !contestant.is_eliminated
+
   async function draftPlayer() {
-    if (!entry || saving || isDrafted || contestant.is_eliminated || rosterIds.length >= draftLimit) return
+    if (!entry || isBusy || isDrafted || contestant.is_eliminated || rosterIds.length >= draftLimit) return
     if (!window.confirm(`Lock in ${contestant.display_name || contestant.name}? This pick is permanent.`)) return
     setSaving(true)
     const { data, error } = await supabase.rpc('set_season_draft_pick', {
@@ -81,7 +87,7 @@ export default function SeasonContestantDetail({ guestData = null }) {
   }
 
   async function eliminatePlayer() {
-    if (!isAdmin || eliminating || saving || contestant.is_eliminated) return
+    if (!isAdmin || isBusy || contestant.is_eliminated) return
     const input = window.prompt(`How many days did ${contestant.display_name || contestant.name} last?`)
     if (input === null) return
     const days = Number(input.trim())
@@ -107,10 +113,37 @@ export default function SeasonContestantDetail({ guestData = null }) {
     }
   }
 
+  async function setJuryVotes() {
+    if (!canEditVotes || isBusy) return
+    const name = contestant.display_name || contestant.name
+    const input = window.prompt(`How many jury votes did ${name} receive?`, String(contestant.jury_votes_received ?? 0))
+    if (input === null) return
+    const votes = Number(input.trim())
+    if (!/^\d+$/.test(input.trim()) || !Number.isInteger(votes) || votes > 2147483647) {
+      window.alert('Enter a nonnegative whole number of jury votes.')
+      return
+    }
+
+    setSavingVotes(true)
+    try {
+      const { error } = await supabase.rpc('admin_set_season_jury_votes', {
+        p_season_id: contestant.season_id,
+        p_contestant_id: contestant.id,
+        p_votes: votes
+      })
+      if (error) throw error
+      setContestant(previous => ({ ...previous, jury_votes_received: votes }))
+    } catch (error) {
+      window.alert(`Could not save jury votes: ${error.message}`)
+    } finally {
+      setSavingVotes(false)
+    }
+  }
+
   return (
     <div className="castaway-detail">
       <Link to={`${prefix}/castaways`} className="castaway-back" aria-label="Back to Castaways">← Back</Link>
-      <DetailNavigation items={castaways} id={id} basePath={`${prefix}/castaways`} label="castaway" previews disabled={saving || eliminating}>
+      <DetailNavigation items={castaways} id={id} basePath={`${prefix}/castaways`} label="castaway" previews disabled={isBusy}>
       <article style={{ width: 'min(620px, 100%)', margin: '0 auto', background: 'rgba(255,255,255,0.9)', borderRadius: '16px', overflow: 'hidden', boxShadow: '0 12px 30px rgba(15,23,42,0.25)' }}>
         <img src={contestant.picture_url} alt={contestant.name} style={{ width: '100%', aspectRatio: '1', display: 'block', objectFit: 'cover', objectPosition: 'center top', filter: contestant.is_eliminated ? 'grayscale(1)' : 'none' }} />
         <div style={{ padding: '1rem' }}>
@@ -119,6 +152,7 @@ export default function SeasonContestantDetail({ guestData = null }) {
           {contestant.display_name && contestant.display_name !== contestant.name && <p style={{ margin: '0 0 0.6rem', color: '#64748b' }}>{contestant.name}</p>}
           {contestant.is_eliminated && <p><b>Eliminated:</b> Day {contestant.elimination_day}</p>}
           <p className="castaway-tribe"><b>Tribe:</b> <span className={`tribe-${(contestant.tribe || '').toLowerCase()}`}>{contestant.tribe || 'Unknown'}</span></p>
+          {(canEditVotes || contestant.jury_votes_received > 0) && <p role="status"><b>Jury votes:</b> {contestant.jury_votes_received ?? 0}</p>}
           <p><b>Age:</b> {contestant.age}</p>
           <p><b>Occupation:</b> {contestant.occupation}</p>
           <p><b>Hometown:</b> {contestant.hometown}</p>
@@ -129,10 +163,15 @@ export default function SeasonContestantDetail({ guestData = null }) {
       </article>
       </DetailNavigation>
       {!guestData && <div className="castaway-draft-bar">
-        {isAdmin && <button className="castaway-elim-button" onClick={eliminatePlayer} disabled={eliminating || saving || contestant.is_eliminated} aria-label="Eliminate castaway">{eliminating ? 'Saving…' : 'Elim'}</button>}
+        {isAdmin && <button className="castaway-elim-button" onClick={eliminatePlayer} disabled={isBusy || contestant.is_eliminated} aria-label="Eliminate castaway">{eliminating ? 'Saving…' : 'Elim'}</button>}
+        {canManageVotes && <button className="castaway-votes-button" onClick={setJuryVotes}
+          disabled={isBusy || !canEditVotes} aria-label="Set jury votes"
+          title={!canEditVotes ? 'Jury votes are available for the three remaining castaways' : undefined}>
+          {savingVotes ? 'Saving…' : 'Votes'}
+        </button>}
         <button
           onClick={draftPlayer}
-          disabled={!entry || saving || eliminating || isDrafted || contestant.is_eliminated || rosterIds.length >= draftLimit}
+          disabled={!entry || isBusy || isDrafted || contestant.is_eliminated || rosterIds.length >= draftLimit}
           className={`castaway-draft-button${isDrafted ? ' is-drafted' : rosterIds.length >= draftLimit ? ' is-full' : ''}`}
           aria-label={isDrafted ? 'Drafted. Pick locked' : rosterIds.length >= draftLimit ? 'Draft unavailable: your tribe is full' : 'Draft'}
           aria-pressed={isDrafted}
