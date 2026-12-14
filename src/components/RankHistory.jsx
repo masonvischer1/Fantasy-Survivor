@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 import { ordinalPlace } from '../utils/leaderboardStats'
@@ -9,9 +9,12 @@ const colors = ['#fbbf24', '#38bdf8', '#fb7185', '#a3e635', '#c084fc', '#fb923c'
 export default function RankHistory({ guest = false }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
+  const chartId = useId()
   const chartRef = useRef(null)
+  const detailedScroll = useRef({ left: 0, top: 0 })
   const [size, setSize] = useState(null)
   const [selectedTeamId, setSelectedTeamId] = useState(null)
+  const [fitChart, setFitChart] = useState(false)
   const hasData = !!data
   useLayoutEffect(() => {
     const chart = chartRef.current
@@ -27,6 +30,9 @@ export default function RankHistory({ guest = false }) {
     observer.observe(chart)
     return () => observer.disconnect()
   }, [hasData])
+  useLayoutEffect(() => {
+    chartRef.current?.scrollTo(fitChart ? { left: 0, top: 0 } : detailedScroll.current)
+  }, [fitChart])
   useEffect(() => {
     let active = true
     async function load() {
@@ -56,6 +62,13 @@ export default function RankHistory({ guest = false }) {
     .sort((a, b) => Number(a.team.id === focusedTeamId) - Number(b.team.id === focusedTeamId))
   const dimmed = id => focusedTeamId !== null && focusedTeamId !== id
   const toggleTeam = id => setSelectedTeamId(previous => previous === id ? null : id)
+  function toggleChartFit() {
+    const chart = chartRef.current
+    if (!fitChart && chart) {
+      detailedScroll.current = { left: chart.scrollLeft, top: chart.scrollTop }
+    }
+    setFitChart(!fitChart)
+  }
 
   const savedWeeks = data?.weeks || []
   const weeks = [{ week: 0, ranks: Object.fromEntries(teams.map(team => [team.id, 1])) }, ...savedWeeks.filter(w => w.week > 0)]
@@ -75,17 +88,24 @@ export default function RankHistory({ guest = false }) {
     <Link className="castaway-back" to={guest ? '/guest/teams' : '/teams'}>← Back</Link>
     <header className="rank-history-header">
       <h1>Rank History</h1>
+      {size && <button type="button" className="history-zoom-button" aria-controls={chartId} onClick={toggleChartFit}>
+        {fitChart ? 'Zoom in' : 'Zoom out'}
+      </button>}
     </header>
     {error && <p role="alert" className="history-notice">{error}</p>}
     {!data && !error && <p role="status">Loading rank history…</p>}
     {data && <>
       <div className="history-toolbar">
         <span>{`Current Week ${data.season?.current_week || 1} · Results through Week ${latest.week}`}</span>
-        <span>Select a team photo or name to focus its path</span>
+        <span>{focusedTeamId === null ? 'Select a team photo or name to focus its path' : 'Click the chart to show all teams'}</span>
       </div>
       <section className="history-panel" aria-label="Weekly ranking chart">
-        <div ref={chartRef} className="history-scroll" tabIndex={0} role="region" aria-label="Scrollable rank chart">
-            {size && <svg width={width} height={height} role="group" aria-label="Weekly team rankings. First place at the top. Week zero starts every team in first place. Select a team photo or name to focus its path.">
+        <div id={chartId} ref={chartRef} className={fitChart ? 'history-scroll is-fitted' : 'history-scroll'}
+          tabIndex={0} role="region" aria-label={fitChart ? 'Full rank chart' : 'Scrollable rank chart'}>
+            {size && <svg width={fitChart ? size.width : width} height={fitChart ? size.height : height}
+              viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMin meet"
+              onClick={() => setSelectedTeamId(null)}
+              role="group" aria-label="Weekly team rankings. First place at the top. Week zero starts every team in first place. Select a team photo or name to focus its path.">
               {Array.from({ length: count }, (_, i) => <g key={i}><line x1="28" x2={x(weekCount)} y1={y(i + 1)} y2={y(i + 1)} stroke="#ffffff35" /><text x="22" y={y(i + 1) + 4} textAnchor="end" fill="#cbd5e1" fontSize="12">{i + 1}</text></g>)}
               {Array.from({ length: weekCount + 1 }, (_, i) => <g key={i}><line x1={x(i)} x2={x(i)} y1="30" y2={height - 35} stroke="#ffffff08" /><text x={x(i)} y={height - 12} textAnchor="middle" fill={weeks.some(w => w.week === i) ? '#fff' : '#718096'} fontSize="12" fontWeight="700">WK {i}</text></g>)}
               <text x="12" y="18" fill="#cbd5e1" fontSize="8">RANK</text>
@@ -108,7 +128,10 @@ export default function RankHistory({ guest = false }) {
                   {rank != null && <path d={`M${x(week)},${y(rank)} L${badgeX - 14},${badgeY}`} stroke={color} strokeWidth="1.5" strokeDasharray="3 3" opacity={dimmed(team.id) ? .14 : .65} fill="none" />}
                   <g className="history-team-toggle" role="button" tabIndex={0}
                     aria-label={`Focus ${team.team_name}`} aria-pressed={selected}
-                    onClick={() => toggleTeam(team.id)}
+                    onClick={event => {
+                      event.stopPropagation()
+                      toggleTeam(team.id)
+                    }}
                     onKeyDown={event => {
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault()
